@@ -11,3 +11,9 @@ httpx
 beautifulsoup4
 aiogram
 pytest
+pyjwt 
+pwdlib[argon2]
+python-multipart
+pydantic[email]
+
+
