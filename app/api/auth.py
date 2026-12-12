@@ -40,4 +40,4 @@ async def log(
         )
     
     access_token = create_acces_token(user_in)
-    return Token(acces_token=acces_token)
+    return Token(acces_token=acces_token) 
