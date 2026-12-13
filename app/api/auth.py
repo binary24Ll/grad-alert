@@ -34,10 +34,10 @@ async def log(
 ):                                                         #OAuth2PasswordRequestForm
     user = (await db.execute(select(User).where(User.email == form_data.username))).scalar_one_or_none()
     if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPExcpetion (
+        raise HTTPException (
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password"
         )
     
-    access_token = create_acces_token(user_in)
-    return Token(acces_token=acces_token) 
+    access_token = create_access_token(user.id)
+    return Token(access_token=access_token) 

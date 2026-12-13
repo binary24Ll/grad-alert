@@ -3,11 +3,11 @@ from pydantic import BaseModel, ConfigDict
 class RuleCreate(BaseModel):
     target_url: str 
     condition_type: str 
-    target_val: str 
+    target_value: str 
 
 class RuleRead(RuleCreate):
     id: int 
-    is_activate: bool 
+    is_active: bool  
     model_config = ConfigDict(from_attributes=True)
     
         

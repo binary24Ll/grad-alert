@@ -18,7 +18,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     try: 
         p = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         user_id = p.get("sub")
-        if user_id in None:
+        if user_id is None:
             raise credential_exception
     except InvalidTokenError:
         raise credential_exception

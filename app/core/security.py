@@ -9,10 +9,10 @@ password_hash = PasswordHash.recommended()
 
 def create_access_token(subject: str | Any) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    t_encode = {"exp": expire, "sub": str(subject)}
-    encoded_jwt = jwt.encode(t_encode,
+    t_encod = {"exp": expire, "sub": str(subject)}
+    encoded_jwt = jwt.encode(t_encod,
                             settings.SECRET_KEY,
-                        algoritm=settings.ALGORITHM)
+                        algorithm=settings.ALGORITHM)
     return encoded_jwt
 
 def hash_password(password: str) -> str:

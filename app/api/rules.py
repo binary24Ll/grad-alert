@@ -21,7 +21,7 @@ async def create_rule(
 ) -> TrackingRule:
     
     new_r = TrackingRule(
-        **rule_in.model.dump(),
+        **rule_in.model_dump(),
         user_id=current_user.id,
     )
 

@@ -1,4 +1,4 @@
-from sqlalchemy import String, ForeignKey, BigInteger
+from sqlalchemy import String, ForeignKey, BigInteger, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base 
 
@@ -9,7 +9,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
-    is_activate: Mapped[bool] = mapped_column(default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     rules: Mapped[list["TrackingRule"]] = relationship(back_populates="user")
 
 class TrackingRule(Base):
@@ -20,5 +20,5 @@ class TrackingRule(Base):
     target_url: Mapped[str] = mapped_column(String(500)) 
     condition_type: Mapped[str] = mapped_column(String(50))
     target_value: Mapped[str] = mapped_column(String(255))
-    is_activate: Mapped[bool] = mapped_column(default=True)
-    user: Mapped["User"] = relationship(back_populates="rules")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    user: Mapped[User] = relationship(back_populates="rules")   

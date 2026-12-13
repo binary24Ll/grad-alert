@@ -12,7 +12,7 @@ class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)    
 
 class Token(BaseModel):
-    acces_token: str 
+    access_token: str 
     token_type: str = "bearer"
 
     
