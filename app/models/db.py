@@ -8,7 +8,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
-    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
+    telegram_chat_id: Mapped[str] = mapped_column(BigInteger, unique=True, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     rules: Mapped[list["TrackingRule"]] = relationship(back_populates="user")
 
@@ -22,3 +22,4 @@ class TrackingRule(Base):
     target_value: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     user: Mapped[User] = relationship(back_populates="rules")   
+    css_selector: Mapped[str] = mapped_column(String(300), nullable=True)

@@ -18,7 +18,7 @@ def create_access_token(subject: str | Any) -> str:
 def hash_password(password: str) -> str:
     return password_hash.hash(password)
 
-#password_hash.verify
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
    return password_hash.verify(plain_password, hashed_password)
 
