@@ -15,7 +15,7 @@ async def send_msg(data: dict):
         channel = await connection.channel()
 
         queue = await channel.declare_queue(queue_name, durable=True) 
-
+# dictionary -> string -> bytes
         await channel.default_exchange.publish(
             aio_pika.Message(body=message_d),
             routing_key=queue_name
