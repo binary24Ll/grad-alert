@@ -3,7 +3,7 @@ import asyncio
 import aio_pika
 import httpx
 from app.core.config import settings
-
+from bs4 import BeautifulSoup
 
 async def main():
     connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
@@ -22,8 +22,13 @@ async def main():
 
                         url = task["target_url"]
                         response = await client.get(url)
-                        print(f"status reponse: {response.status_code}")
-
+                        print(f"status response: {response.status_code}")
+                        soup = BeautifulSoup(response.text, "html.parser")
+                        element = soup.select_one(task["css_selector"])
+                        if element:
+                            print(element.get_text(strip=True))
+                        else:
+                            print("element not found")
                         
 if __name__ == "__main__":
     asyncio.run(main())
@@ -31,7 +36,3 @@ if __name__ == "__main__":
 
 
 
-
-
-
-   
