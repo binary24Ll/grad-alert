@@ -21,21 +21,22 @@ async def create_rule(
     current_user: User = Depends(get_current_user),
 ) -> TrackingRule:
     
-    self = TrackingRule(
+    new_r = TrackingRule(
         **rule_in.model_dump(),
         user_id=current_user.id,
     )
 
-    db.add(self)
+    db.add(new_r)
     await db.commit()
-    await db.refresh(self)
+    await db.refresh(new_r)
     await send_msg({
-        "id": self.id,
-        "target_url": self.target_url,
-        "target_value": self.target_value,
-        "condition_type": self.condition_type,
+        "id": new_r.id,
+        "target_url": new_r.target_url,
+        "target_value": new_r.target_value,
+        "condition_type": new_r.condition_type,
+        "css_selector": new_r.css_selector
     })
-    return self
+    return new_r
 
 @router.get("/", response_model=list[RuleRead])
 async def get_rules(
