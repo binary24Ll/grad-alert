@@ -1,38 +1,93 @@
-import json
-import asyncio
-import aio_pika
-import httpx
+import logging 
+import operator 
+from contextlib import asynccontextmanager 
+from decimal import Decimal 
+from typing import Annotated 
+
+from curl_cffi.requests import AsyncSession, RequestsError
+from faststream import Context, ContextRepo, FastStream 
+from faststream.rabbit import RabbitBroker, RabbiQueue
+from price_parser import Price 
+from pydantic import BaseModel
+from selectolax.lexbor import LexborHTMLParser
+from sqlalchemy import select 
+
 from app.core.config import settings
-from bs4 import BeautifulSoup
+from app.db.session import async_session_maker
+from app.models.db import TrackingRule
 
-async def main():
-    connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
 
-    async with connection:
-        queue_name = "test_queue"
-        channel = await connection.channel()
-        queue = await channel.declare_queue(queue_name, durable=True) 
+OPERATORS = {
+    "<": operator.lt, "less": operator.lt, "lower": operator.lt,
+    "<=": operator.le, "less_or_equal": operator.le,
+    ">": operator.gt, "more": operator.gt, "greater": operator.gt,
+    ">=": operator.ge, "more_or_equal": operator.ge,
+    "==": operator.eq, "=": operator.eq, "equal": operator.eq,
+}
 
-        async with httpx.AsyncClient() as client:
-            async with queue.iterator() as queue_iter:
-                async for message in queue_iter:
-                    async with message.process():
-                        task = json.loads(message.body)
-                        print(task)
+class RuleMessage(BaseModel):
+    id: int 
 
-                        url = task["target_url"]
-                        response = await client.get(url)
-                        print(f"status response: {response.status_code}")
-                        soup = BeautifulSoup(response.text, "html.parser")
-                        element = soup.select_one(task["css_selector"])
-                        if element:
-                            print(element.get_text(strip=True))
-                        else:
-                            print("element not found")
-                        
-if __name__ == "__main__":
-    asyncio.run(main())
+@asynccontextmanager
+async def lifespan(context: ContextRepo):
+    async with AsyncSession(impersonate="chrome", timeout=10.0) as client:
+        context.set_global("http_client", client)
+        yield
 
-
+broker = RabbitBroker(settings.RABBITMQ_URL, max_consumers=10)
+app = FastStream(broker, lifespan=lifespan)
+rule_queue = RabbitQueue(settings.RULE_CHECK_QUEUE, durable=True)
 
 
+@broker.subscriber(rule_queue)
+async def process_rule(
+    msg: RuleMessage,
+    http_client: Annotated[AsyncSession, Context()],
+) -> None:
+    async with async_session_maker() as db:
+        result = await db.execute(select(TrackingRule).where(TrackingRule.id == msg.id))
+        rule = result.scalar_one_or_none
+
+    if not rule or not rule.is_active:
+        logger.info("Rule %s not found or inactive skipping", msg.id)
+        return 
+
+    try:
+        response = await http_client.get(rule.target_url) 
+        response.raise_for_status()
+    except RequestsError as err:
+        logger.warning("Request error for %s (rule %s): %s", rule.target_url, rule.id, err)
+        return 
+
+    tree = LexborHTMLParser(response.text)
+    try:
+        node = tree.css_first(rule.css_selector)
+    except Exception as err:
+        logger.error("Invalid CSS selector '%s' in rule %s: %s", rule.css_selector, rule.id, err)
+        return 
+
+    raw_text = node.text(strip=True)
+    parsed = Price.fromstring(raw_text)
+    if parsed.amount is None:
+        logger.warning("Could not parse price from '%s', (rule %s)", raw_text, rule.id)
+        return 
+
+    current_price = parsed.amount
+    target_price = Decimal(str(rule.target_value))
+
+    if op_func(current_price, target_price):
+        logger.info(
+            "[ALERT] Rule %s triggered! Current: %s %s Target: %s",
+            rule.id,
+            current_price,
+            rule.condition_type,
+            target_price,
+        )          
+        # message telegram and Email 
+    else:
+        logger.info("Rule %s: condition not met (%s vs %s)", rule.id, current_price, target_price)

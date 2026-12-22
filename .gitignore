@@ -7,7 +7,7 @@ venv/
 .pytest_cache/
 .ruff_cache/
 
-
+grad_alert_backup.sql
 .env
 .env.*
 !.env.example

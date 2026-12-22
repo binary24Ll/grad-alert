@@ -1,34 +1,15 @@
-import asyncio
-import json
-import aio_pika 
-from app.core.config import settings 
+from faststream.rabbit import RabbitBroker, RabbiQueue
+from pydantic import BaseModel
+from app.core.config import settings
 
 
-async def send_msg(data: dict):
-    message_d = json.dumps(data).encode()
-
-    queue_name = "test_queue"
-
-    connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
-
-    async with connection:        
-        channel = await connection.channel()
-
-        queue = await channel.declare_queue(queue_name, durable=True) 
-# dictionary -> string -> bytes
-        await channel.default_exchange.publish(
-            aio_pika.Message(body=message_d),
-            routing_key=queue_name
-        )
+broker = RabbitBroker(settings.RABBITMQ_URL, max_consumers=10)
+rule_queue = RabbiQueue(settings.RULE_CHECK_QUEUE, durable=True)
 
 
-
-
-
-
-
-
-
+class RuleCheckMessage(BaseModel):
+    rule_id: int 
+    
 
 
 
