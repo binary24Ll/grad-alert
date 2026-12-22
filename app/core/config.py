@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     DATABASE_URL: str 
     RABBITMQ_URL: str 
+    RULE_CHECK_QUEUE: str = "rule_check_queue"
     REDIS_URL: str 
 
     SECRET_KEY: str 

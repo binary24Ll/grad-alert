@@ -1,6 +1,7 @@
-from sqlalchemy import String, ForeignKey, BigInteger, Boolean
+from sqlalchemy import String, ForeignKey, BigInteger, Boolean, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base 
+from decimal import Decimal
 
 class User(Base):
     __tablename__ = "user"
@@ -19,7 +20,7 @@ class TrackingRule(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     target_url: Mapped[str] = mapped_column(String(500)) 
     condition_type: Mapped[str] = mapped_column(String(50))
-    target_value: Mapped[str] = mapped_column(String(255))
+    target_value: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     user: Mapped[User] = relationship(back_populates="rules")   
-    css_selector: Mapped[str] = mapped_column(String(300), nullable=True)
+    css_selector: Mapped[str | None] = mapped_column(String(300), nullable=True)
