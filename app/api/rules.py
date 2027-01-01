@@ -6,7 +6,7 @@ from app.db.session import get_db
 from app.models.db import TrackingRule, User 
 from app.schemas.rule import RuleCreate, RuleRead
 from sqlalchemy import select 
-from app.services.broker import send_msg
+from app.services.broker import broker, rule_queue
 
 router = APIRouter(prefix="/rules", tags=["Rules"])
 
@@ -21,22 +21,16 @@ async def create_rule(
     current_user: User = Depends(get_current_user),
 ) -> TrackingRule:
     
-    new_r = TrackingRule(
+    new_rule = TrackingRule(
         **rule_in.model_dump(),
         user_id=current_user.id,
     )
 
-    db.add(new_r)
+    db.add(new_rule)
     await db.commit()
-    await db.refresh(new_r)
-    await send_msg({
-        "id": new_r.id,
-        "target_url": new_r.target_url,
-        "target_value": new_r.target_value,
-        "condition_type": new_r.condition_type,
-        "css_selector": new_r.css_selector
-    })
-    return new_r
+    await db.refresh(new_rule)
+    await broker.publish({"rule_id": new_rule.id}, queue=rule_queue)
+    return new_rule
 
 @router.get("/", response_model=list[RuleRead])
 async def get_rules(
