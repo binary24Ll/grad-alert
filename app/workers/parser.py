@@ -6,15 +6,17 @@ from typing import Annotated
 
 from curl_cffi.requests import AsyncSession, RequestsError
 from faststream import Context, ContextRepo, FastStream 
-from faststream.rabbit import RabbitBroker, RabbiQueue
+from faststream.rabbit import RabbitBroker, RabbitQueue
 from price_parser import Price 
 from pydantic import BaseModel
 from selectolax.lexbor import LexborHTMLParser
 from sqlalchemy import select 
 
 from app.core.config import settings
-from app.db.session import async_session_maker
+from app.db.session import Session
 from app.models.db import TrackingRule
+from app.services.broker import RuleCheckMessage
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -23,15 +25,12 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 OPERATORS = {
-    "<": operator.lt, "less": operator.lt, "lower": operator.lt,
-    "<=": operator.le, "less_or_equal": operator.le,
+    "<": operator.lt, "less": operator.lt, "lower": operator.lt, "above": operator.lt,
+    "<=": operator.le, "less_or_equal": operator.le, "below": operator.le,
     ">": operator.gt, "more": operator.gt, "greater": operator.gt,
     ">=": operator.ge, "more_or_equal": operator.ge,
     "==": operator.eq, "=": operator.eq, "equal": operator.eq,
 }
-
-class RuleMessage(BaseModel):
-    id: int 
 
 @asynccontextmanager
 async def lifespan(context: ContextRepo):
@@ -39,23 +38,28 @@ async def lifespan(context: ContextRepo):
         context.set_global("http_client", client)
         yield
 
-broker = RabbitBroker(settings.RABBITMQ_URL, max_consumers=10)
+broker = RabbitBroker(settings.RABBITMQ_URL)
 app = FastStream(broker, lifespan=lifespan)
 rule_queue = RabbitQueue(settings.RULE_CHECK_QUEUE, durable=True)
 
 
 @broker.subscriber(rule_queue)
 async def process_rule(
-    msg: RuleMessage,
+    msg: RuleCheckMessage,
     http_client: Annotated[AsyncSession, Context()],
 ) -> None:
-    async with async_session_maker() as db:
-        result = await db.execute(select(TrackingRule).where(TrackingRule.id == msg.id))
-        rule = result.scalar_one_or_none
+    async with Session() as db:
+        result = await db.execute(select(TrackingRule).where(TrackingRule.id == msg.rule_id))
+        rule = result.scalar_one_or_none()
 
     if not rule or not rule.is_active:
-        logger.info("Rule %s not found or inactive skipping", msg.id)
+        logger.info("Rule %s not found or inactive skipping", msg.rule_id)
         return 
+
+    op_func = OPERATORS.get(rule.condition_type)
+    if op_func is None:
+       logger.warning("Unknown condition type '%s' in rule %s", rule.condition_type, rule.id)
+       return 
 
     try:
         response = await http_client.get(rule.target_url) 
@@ -71,6 +75,10 @@ async def process_rule(
         logger.error("Invalid CSS selector '%s' in rule %s: %s", rule.css_selector, rule.id, err)
         return 
 
+    if node is None:
+        logger.warning("Element not found for selector '%s' in rule %s", rule.css_selector, rule.id)
+        return  
+    
     raw_text = node.text(strip=True)
     parsed = Price.fromstring(raw_text)
     if parsed.amount is None:
@@ -80,6 +88,7 @@ async def process_rule(
     current_price = parsed.amount
     target_price = Decimal(str(rule.target_value))
 
+    
     if op_func(current_price, target_price):
         logger.info(
             "[ALERT] Rule %s triggered! Current: %s %s Target: %s",
@@ -88,6 +97,6 @@ async def process_rule(
             rule.condition_type,
             target_price,
         )          
-        # message telegram and Email 
+         
     else:
         logger.info("Rule %s: condition not met (%s vs %s)", rule.id, current_price, target_price)
