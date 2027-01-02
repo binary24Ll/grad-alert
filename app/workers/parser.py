@@ -25,11 +25,9 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 OPERATORS = {
-    "<": operator.lt, "less": operator.lt, "lower": operator.lt, "above": operator.lt,
-    "<=": operator.le, "less_or_equal": operator.le, "below": operator.le,
-    ">": operator.gt, "more": operator.gt, "greater": operator.gt,
-    ">=": operator.ge, "more_or_equal": operator.ge,
-    "==": operator.eq, "=": operator.eq, "equal": operator.eq,
+    "<": operator.lt, "less": operator.lt, "lower": operator.lt, "below": operator.lt,
+    "<=": operator.le, "less or equal": operator.le,
+    ">": operator.gt, "more": operator.gt, "greater": operator.gt, "above": operator.gt,
 }
 
 @asynccontextmanager
@@ -41,7 +39,6 @@ async def lifespan(context: ContextRepo):
 broker = RabbitBroker(settings.RABBITMQ_URL)
 app = FastStream(broker, lifespan=lifespan)
 rule_queue = RabbitQueue(settings.RULE_CHECK_QUEUE, durable=True)
-
 
 @broker.subscriber(rule_queue)
 async def process_rule(

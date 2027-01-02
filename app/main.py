@@ -11,7 +11,7 @@ from app.services.broker import broker
 async def lifespan(app: FastAPI):
     await broker.connect()
     yield
-    await broker.close()
+    await broker.stop()
 
 app = FastAPI(title="Grad Alert", lifespan=lifespan)
 
