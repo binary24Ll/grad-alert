@@ -31,7 +31,7 @@ async def register_(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
 async def log(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
-):                                                         #OAuth2PasswordRequestForm
+):                                                         
     user = (await db.execute(select(User).where(User.email == form_data.username))).scalar_one_or_none()
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException (
